@@ -5,6 +5,7 @@ const authEmulatorOrigin =
   process.env.INTERNAL_AUTH_EMULATOR_ORIGIN?.trim() || "http://127.0.0.1:9099";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   transpilePackages: ["@prepai/shared-types", "@prepai/api-client"],
   async rewrites() {
     return [
