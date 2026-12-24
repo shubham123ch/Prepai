@@ -1,0 +1,27 @@
+{
+  "name": "prepai-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @prepai/web dev",
+    "dev:mobile": "pnpm --filter @prepai/mobile start",
+    "build:types": "pnpm --filter @prepai/shared-types build",
+    "build:client": "pnpm --filter @prepai/api-client build",
+    "build:web": "pnpm --filter @prepai/web build",
+    "build": "pnpm build:types && pnpm build:client && pnpm build:web",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter @prepai/web lint",
+    "emulators": "firebase emulators:start --project demo-prepai --only auth,firestore,storage",
+    "test:rules": "firebase emulators:exec --project demo-prepai --only auth,firestore,storage \"vitest run tests/firebase-rules/rules.test.ts\""
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.10.0",
+    "firebase-tools": "^14.27.0",
+    "vitest": "^5.1.2"
+  }
+}

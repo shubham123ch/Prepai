@@ -1,0 +1,14 @@
+packages:
+  - "apps/web"
+  - "apps/mobile"
+  - "packages/*"
+
+allowBuilds:
+  '@firebase/util': true
+  esbuild: true
+  protobufjs: true
+  re2: true
+  sharp: true
+
+onlyBuiltDependencies:
+  - sharp

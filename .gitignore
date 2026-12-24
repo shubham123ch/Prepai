@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+vendor/
+
+# Builds
+.next/
+dist/
+build/
+.expo/
+out/
+
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+*service-account*.json
+*.pem
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+coverage/
+*.tsbuildinfo
+
+# Firebase local emulator data
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*

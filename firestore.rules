@@ -1,0 +1,186 @@
+rules_version = '2';
+
+// PrepAI — Strict Deny-by-Default Firestore Security Rules (Phase 2)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'hi', 'hinglish'];
+    }
+
+    function isValidUserProfileCreate(userId) {
+      let data = request.resource.data;
+      return data.id == userId
+        && data.createdBy == userId
+        && data.email is string
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isValidLanguage(data.preferredLanguage)
+        && data.dailyStudyMinutes is int
+        && data.dailyStudyMinutes >= 15
+        && data.dailyStudyMinutes <= 960
+        && data.status in ['active', 'archived']
+        && data.version is int
+        && data.version >= 1;
+    }
+
+    function isValidUserProfileUpdate() {
+      let data = request.resource.data;
+      let prev = resource.data;
+      return data.id == prev.id
+        && data.createdBy == prev.createdBy
+        && data.createdAt == prev.createdAt
+        && data.email is string
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isValidLanguage(data.preferredLanguage)
+        && data.dailyStudyMinutes is int
+        && data.dailyStudyMinutes >= 15
+        && data.dailyStudyMinutes <= 960
+        && data.version is int
+        && data.version >= prev.version;
+    }
+
+    // Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // User profile (account deletion must run through backend Admin SDK)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfileCreate(userId);
+      allow update: if isOwner(userId) && isValidUserProfileUpdate();
+      allow delete: if false;
+
+      // Owner-writable user study subcollections
+      match /preferences/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /enrollments/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /studySessions/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /progress/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /bookmarks/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /studyPlans/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /revisionTasks/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Server-scored quiz attempts — owner read-only to prevent score tampering
+      match /quizAttempts/{attemptId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+
+        match /responses/{responseId} {
+          allow read: if isOwner(userId);
+          allow write: if false;
+        }
+      }
+    }
+
+    // Public exam catalog (published only; backend/admin writes)
+    match /exams/{examId} {
+      allow read: if resource.data.status == 'published';
+      allow write: if false;
+
+      match /stages/{stageId} {
+        allow read: if get(/databases/$(database)/documents/exams/$(examId)).data.status == 'published';
+        allow write: if false;
+      }
+    }
+
+    // Syllabuses (private to owner unless explicitly marked public; backend writes after validation)
+    match /syllabuses/{syllabusId} {
+      allow read: if isSignedIn()
+        && (resource.data.ownerId == request.auth.uid || resource.data.isPublic == true);
+      allow write: if false;
+    }
+
+    // Voice sessions & consent records (backend-controlled; owner read-only)
+    match /voiceSessions/{sessionId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+
+      match /{subcollection}/{docId} {
+        allow read: if isSignedIn()
+          && get(/databases/$(database)/documents/voiceSessions/$(sessionId)).data.userId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    // Indexed RAG chunks & AI-generated content (owner read-only; backend Admin SDK writes)
+    match /syllabusChunks/{chunkId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+    match /generatedNotes/{noteId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+    match /generatedFlashcards/{deckId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+    match /contentVersions/{versionId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+    match /generatedQuestions/{questionId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+    }
+    match /quizzes/{quizId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+
+      match /questions/{questionId} {
+        allow read: if isSignedIn()
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.ownerId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+    match /aiConversations/{conversationId} {
+      allow read: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn()
+          && get(/databases/$(database)/documents/aiConversations/$(conversationId)).data.ownerId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    // Administrative & billing collections — backend Admin SDK only
+    match /adminUsers/{docId} {
+      allow read, write: if false;
+    }
+    match /contentReviewQueue/{docId} {
+      allow read, write: if false;
+    }
+    match /systemConfiguration/{docId} {
+      allow read, write: if false;
+    }
+    match /voiceUsage/{docId} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "PrepAI",
+    "slug": "prepai",
+    "version": "0.8.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.prepai.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "PrepAI uses the microphone for real-time voice tutoring. Audio is never stored unless you explicitly opt in."
+      }
+    },
+    "android": {
+      "package": "com.prepai.app",
+      "permissions": [
+        "RECORD_AUDIO"
+      ]
+    },
+    "extra": {
+      "voiceAudioArchitecture": {
+        "inputSampleRateHz": 16000,
+        "outputSampleRateHz": 24000,
+        "encoding": "pcm_s16le",
+        "requiresDevBuild": true
+      }
+    }
+  }
+}

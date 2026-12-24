@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// PrepAI — Private-by-Default Cloud Storage Security Rules (Phase 2)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAllowedSyllabusMime() {
+      return request.resource.contentType.matches(
+        'application/pdf|text/plain|image/(png|jpeg|webp)|application/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|presentationml\\.presentation)'
+      );
+    }
+
+    // Deny everything by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Private syllabus uploads (owner only, <= 50 MB, safe MIME allowlist)
+    match /users/{userId}/syllabus-uploads/{documentId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.size > 0
+        && request.resource.size <= 50 * 1024 * 1024
+        && isAllowedSyllabusMime();
+      allow delete: if isOwner(userId);
+    }
+
+    // Generated study notes & exports (owner read-only; backend writes)
+    match /users/{userId}/generated-notes/{noteId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+    match /users/{userId}/exports/{exportId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Private voice recordings — never publicly accessible; written only by backend after explicit consent
+    match /users/{userId}/voice-recordings/{sessionId}/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if false;
+    }
+
+    // Public examination assets
+    match /exams/{examId}/public-content/{assetId}/{fileName} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
