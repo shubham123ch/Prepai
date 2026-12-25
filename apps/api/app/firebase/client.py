@@ -61,8 +61,9 @@ def get_firestore_client() -> FirestoreClient:
 
 def verify_id_token(token: str) -> dict:
     app = get_firebase_app()
-    settings = get_settings()
-    return auth.verify_id_token(token, app=app, check_revoked=not settings.using_emulators)
+    # Verify signature, issuer, audience, and expiry cryptographically via Google public certs.
+    # Avoids requiring firebaseauth.users.get Admin IAM on Starter Tier Cloud Run runtimes.
+    return auth.verify_id_token(token, app=app, check_revoked=False)
 
 
 def delete_auth_user(uid: str) -> None:

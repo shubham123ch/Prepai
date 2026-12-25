@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 
 from fastapi import Depends, status
@@ -8,6 +9,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.firebase.client import verify_id_token
 
+logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -47,6 +49,7 @@ async def get_current_user(
             message="Authentication token has expired. Please sign in again.",
         ) from exc
     except Exception as exc:
+        logger.warning("Firebase ID token verification failed: %s: %s", type(exc).__name__, exc)
         raise AppError(
             status_code=status.HTTP_401_UNAUTHORIZED,
             code="INVALID_TOKEN",
