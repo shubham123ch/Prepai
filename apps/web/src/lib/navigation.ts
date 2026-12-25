@@ -1,12 +1,18 @@
 export interface NavItem {
   href: string;
   label: string;
-  group: "Study" | "AI Tutoring" | "Practice" | "Account";
+  group: "Study" | "Exam Studio" | "AI Tutoring" | "Practice" | "Account";
   iconName:
     | "layout-dashboard"
     | "award"
     | "book-open"
     | "file-text"
+    | "sparkles"
+    | "help-circle"
+    | "file-search"
+    | "bookmark"
+    | "graduation-cap"
+    | "briefcase"
     | "message-square"
     | "mic"
     | "check-square"
@@ -46,12 +52,60 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Upload PDF, DOCX, PPTX, TXT, or scanned images to extract structured topics.",
   },
   {
-    href: "/materials",
-    label: "Study Materials",
-    group: "Study",
+    href: "/content-matrix",
+    label: "Content Matrix",
+    group: "Exam Studio",
+    iconName: "sparkles",
+    phase: 10,
+    description: "Track topic coverage and auto-generate notes and questions across your syllabus.",
+  },
+  {
+    href: "/notes",
+    label: "Concept Notes (16-Sec)",
+    group: "Exam Studio",
     iconName: "file-text",
-    phase: 4,
-    description: "Syllabus-grounded notes, formulas, comparisons, and revision summaries.",
+    phase: 10,
+    description: "Deep exam-ready 16-section structured notes with translate and Markdown export.",
+  },
+  {
+    href: "/question-bank",
+    label: "Question Bank",
+    group: "Exam Studio",
+    iconName: "help-circle",
+    phase: 10,
+    description: "Generate and practice 10 competitive exam question types with distractor analysis.",
+  },
+  {
+    href: "/pyq",
+    label: "PYQ Analyzer",
+    group: "Exam Studio",
+    iconName: "file-search",
+    phase: 10,
+    description: "Upload or paste previous-year papers to extract questions and recurring trends.",
+  },
+  {
+    href: "/revision",
+    label: "Revision Center",
+    group: "Exam Studio",
+    iconName: "bookmark",
+    phase: 10,
+    description: "One-page subject revision packs: formulas, tables, confused pairs, and mind maps.",
+  },
+  {
+    href: "/ai-teacher",
+    label: "AI Teacher",
+    group: "AI Tutoring",
+    iconName: "graduation-cap",
+    phase: 10,
+    description: "Interactive classroom teacher with board notes, checkpoints, and exam traps.",
+  },
+  {
+    href: "/mock-interview",
+    label: "Mock Interview",
+    group: "AI Tutoring",
+    iconName: "briefcase",
+    phase: 10,
+    description: "Competitive exam interview panel with rubric scoring and ideal answer feedback.",
   },
   {
     href: "/tutor",
@@ -129,6 +183,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const NAV_GROUPS: Array<NavItem["group"]> = [
   "Study",
+  "Exam Studio",
   "AI Tutoring",
   "Practice",
   "Account",

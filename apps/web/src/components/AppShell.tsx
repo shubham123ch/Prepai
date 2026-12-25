@@ -6,11 +6,15 @@ import { useEffect, useState } from "react";
 import {
   Award,
   BarChart3,
+  Bookmark,
   BookOpen,
+  Briefcase,
   CalendarDays,
   CheckSquare,
+  FileSearch,
   FileText,
   GraduationCap,
+  HelpCircle,
   History,
   LayoutDashboard,
   Layers,
@@ -20,6 +24,7 @@ import {
   MessageSquare,
   Mic,
   Settings,
+  Sparkles,
   Timer,
   X,
 } from "lucide-react";
@@ -38,6 +43,18 @@ function NavIcon({ name, className }: { name: NavItem["iconName"]; className?: s
       return <BookOpen {...props} />;
     case "file-text":
       return <FileText {...props} />;
+    case "sparkles":
+      return <Sparkles {...props} />;
+    case "help-circle":
+      return <HelpCircle {...props} />;
+    case "file-search":
+      return <FileSearch {...props} />;
+    case "bookmark":
+      return <Bookmark {...props} />;
+    case "graduation-cap":
+      return <GraduationCap {...props} />;
+    case "briefcase":
+      return <Briefcase {...props} />;
     case "message-square":
       return <MessageSquare {...props} />;
     case "mic":

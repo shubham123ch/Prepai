@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as v1_router
+from app.api.v1.studio_router import router as studio_router
 from app.core.config import get_settings
 from app.core.errors import AppError, error_response
 
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         }
 
     app.include_router(v1_router, prefix="/api/v1")
+    app.include_router(studio_router, prefix="/api/v1")
     return app
 
 
