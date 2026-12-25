@@ -1,0 +1,123 @@
+# Ready-to-enable Cloud Run CD workflow for a standard (billed) GCP project.
+#
+# Starter Tier blocks IAM/Workload Identity Federation, Cloud Build, and Secret Manager,
+# so this workflow is intentionally manual-only (`workflow_dispatch`).
+#
+# To activate after upgrading to a standard GCP project:
+# 1. Configure Workload Identity Federation (WIF) for this GitHub repo.
+# 2. Store GEMINI_API_KEY in Google Cloud Secret Manager.
+# 3. Add GitHub repository variables/secrets:
+#    - Vars: GCP_PROJECT_ID, GCP_REGION, FIRESTORE_DATABASE_ID,
+#            WIF_PROVIDER, WIF_SERVICE_ACCOUNT,
+#            NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+#            NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+# 4. Run manually from Actions -> "CD (Cloud Run - Standard GCP)" -> Run workflow.
+
+name: CD (Cloud Run - Standard GCP)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_api:
+        description: "Deploy FastAPI backend (prepai-api)"
+        type: boolean
+        default: true
+      deploy_web:
+        description: "Deploy Next.js web app (prepai-web)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-api:
+    if: ${{ inputs.deploy_api }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy prepai-api to Cloud Run
+        run: |
+          gcloud run deploy prepai-api \
+            --source apps/api \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION }}" \
+            --allow-unauthenticated \
+            --set-env-vars "FIREBASE_PROJECT_ID=${{ vars.GCP_PROJECT_ID }},FIRESTORE_DATABASE_ID=${{ vars.FIRESTORE_DATABASE_ID }},CORS_ORIGINS=*" \
+            --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest" \
+            --quiet
+
+  deploy-web:
+    if: ${{ inputs.deploy_web }}
+    needs: [deploy-api]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Resolve prepai-api URL
+        id: api
+        run: |
+          API_URL=$(gcloud run services describe prepai-api \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION }}" \
+            --format="value(status.url)" \
+            --quiet)
+          echo "url=${API_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Install and build Next.js standalone bundle
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:types
+          pnpm build:client
+          pnpm build:web
+          mkdir -p apps/web/.next/standalone/apps/web/.next
+          cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+          if [ -d apps/web/public ]; then cp -r apps/web/public apps/web/.next/standalone/apps/web/public; fi
+          printf 'web: node apps/web/server.js\n' > apps/web/.next/standalone/Procfile
+        env:
+          INTERNAL_API_ORIGIN: ${{ steps.api.outputs.url }}
+          NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "false"
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIRESTORE_DATABASE_ID: ${{ vars.FIRESTORE_DATABASE_ID }}
+
+      - name: Deploy prepai-web to Cloud Run
+        working-directory: apps/web/.next/standalone
+        run: |
+          gcloud alpha run deploy prepai-web \
+            --source . \
+            --no-build \
+            --base-image=nodejs22 \
+            --run-upload \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION }}" \
+            --allow-unauthenticated \
+            --set-env-vars "HOSTNAME=0.0.0.0,INTERNAL_API_ORIGIN=${{ steps.api.outputs.url }}" \
+            --quiet
