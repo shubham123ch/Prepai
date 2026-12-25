@@ -504,12 +504,31 @@ async def upload_syllabus(
 
     doc_key = f"upload_{uuid.uuid4().hex[:10]}"
     storage_path = f"users/{user.uid}/syllabus-uploads/{doc_key}/{safe_name}"
-    storage_svc.upload_bytes(path=storage_path, data=raw_bytes, content_type=canonical_mime)
+    extra_warnings: list[str] = []
+    try:
+        storage_svc.upload_bytes(path=storage_path, data=raw_bytes, content_type=canonical_mime)
+    except Exception as exc:
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "Storage upload unavailable; continuing with Firestore-only extraction: %s: %s",
+            type(exc).__name__,
+            exc,
+        )
+        storage_path = ""
+        extra_warnings.append(
+            "Raw file backup is unavailable on this environment (no Storage bucket configured); "
+            "extracted syllabus structure was saved directly to Firestore."
+        )
 
     try:
         extracted = extract_document(raw_bytes, safe_name, file.content_type)
     except Exception as exc:
-        storage_svc.delete_object(path=storage_path)
+        if storage_path:
+            try:
+                storage_svc.delete_object(path=storage_path)
+            except Exception:
+                pass
         raise AppError(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             code="EXTRACTION_FAILED",
@@ -517,7 +536,7 @@ async def upload_syllabus(
         ) from exc
 
     structured = structure_syllabus_pages(extracted.pages)
-    warnings = [*extracted.warnings, *structured.warnings]
+    warnings = [*extra_warnings, *extracted.warnings, *structured.warnings]
 
     syllabus = syl_repo.save_uploaded_syllabus(
         owner_id=user.uid,
@@ -645,8 +664,11 @@ async def delete_syllabus(
                 code="SYLLABUS_NOT_FOUND",
                 message="Syllabus not found.",
             )
-    else:
-        storage_svc.delete_object(path=storage_path)
+    elif storage_path:
+        try:
+            storage_svc.delete_object(path=storage_path)
+        except Exception:
+            pass
     if isinstance(vector_store, FirestoreVectorStore):
         vector_store.delete_for_syllabus(owner_id=user.uid, syllabus_id=syllabus_id)
     return {"deleted": True, "id": syllabus_id}
